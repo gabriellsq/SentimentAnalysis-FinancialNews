@@ -1,0 +1,74 @@
+stocks:
+  - symbol: AAPL
+    name: Apple Inc.
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Apple+AAPL+stock
+  - symbol: GOOGL
+    name: Alphabet Inc.
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Google+Alphabet+GOOGL+stock
+  - symbol: NVDA
+    name: NVIDIA Corporation
+    rss_feeds:
+      - https://news.google.com/rss/search?q=NVIDIA+NVDA+stock
+  - symbol: WMT
+    name: Walmart Inc.
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Walmart+WMT+stock
+  - symbol: AMD
+    name: Advanced Micro Devices
+    rss_feeds:
+      - https://news.google.com/rss/search?q=AMD+stock+semiconductor
+  - symbol: MSFT
+    name: Microsoft Corporation
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Microsoft+MSFT+stock
+  - symbol: XOM
+    name: Exxon Mobil Corporation
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Exxon+Mobil+XOM+stock
+  - symbol: CVS
+    name: CVS Health Corporation
+    rss_feeds:
+      - https://news.google.com/rss/search?q=CVS+Health+stock
+  - symbol: CAT
+    name: Caterpillar Inc.
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Caterpillar+CAT+stock
+
+etfs:
+  - symbol: VUG
+    name: Vanguard Growth ETF
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Vanguard+Growth+ETF+VUG
+  - symbol: ESG.TO
+    name: BMO MSCI USA ESG Leaders Index ETF
+    currency: CAD
+    rss_feeds:
+      - https://news.google.com/rss/search?q=BMO+ESG+ETF+Canada
+  - symbol: RSPU
+    name: Invesco S&P 500 Equal Weight Utilities ETF
+    rss_feeds:
+      - https://news.google.com/rss/search?q=Invesco+Equal+Weight+Utilities+ETF
+  - symbol: SITU.NE
+    name: SITuation Venture Fund ETF
+    currency: CAD
+    rss_feeds:
+      - https://news.google.com/rss/search?q=SITU+venture+ETF+NEO
+
+benchmark:
+  - symbol: SPY
+    name: SPDR S&P 500 ETF
+  - symbol: BIL
+    name: SPDR Bloomberg 1-3 Month T-Bill ETF
+
+sentiment:
+  very_negative_threshold: 0.6
+  very_positive_threshold: 0.6
+  min_articles: 2
+
+schedule:
+  interval_minutes: 60
+  trading_hours_only: true
+  market_open: "09:00"
+  market_close: "17:00"
