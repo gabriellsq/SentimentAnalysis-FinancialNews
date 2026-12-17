@@ -22,6 +22,9 @@ SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
 ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "")
+# In containers/Kubernetes the password comes from this env var (a Secret).
+# On the Mac it can stay in the Keychain instead.
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 
 KEYRING_SERVICE = "sentiment-trade-smtp"
 
