@@ -41,20 +41,10 @@ etfs:
     name: Vanguard Growth ETF
     rss_feeds:
       - https://news.google.com/rss/search?q=Vanguard+Growth+ETF+VUG
-  - symbol: ESG.TO
-    name: BMO MSCI USA ESG Leaders Index ETF
-    currency: CAD
-    rss_feeds:
-      - https://news.google.com/rss/search?q=BMO+ESG+ETF+Canada
   - symbol: RSPU
     name: Invesco S&P 500 Equal Weight Utilities ETF
     rss_feeds:
       - https://news.google.com/rss/search?q=Invesco+Equal+Weight+Utilities+ETF
-  - symbol: SITU.NE
-    name: SITuation Venture Fund ETF
-    currency: CAD
-    rss_feeds:
-      - https://news.google.com/rss/search?q=SITU+venture+ETF+NEO
 
 benchmark:
   - symbol: SPY
