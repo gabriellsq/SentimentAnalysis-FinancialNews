@@ -2,6 +2,8 @@ services:
   api:
     build: .
     env_file: .env
+    environment:
+      MODEL_CACHE_DIR: /models
     ports:
       - "8000:8000"
     volumes:
@@ -12,6 +14,8 @@ services:
     build: .
     command: ["python", "run_scheduler.py"]
     env_file: .env
+    environment:
+      MODEL_CACHE_DIR: /models
     volumes:
       - ./config:/app/config
       - ./data:/app/data
