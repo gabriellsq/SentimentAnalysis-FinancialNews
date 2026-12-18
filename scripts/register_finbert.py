@@ -8,6 +8,8 @@ import argparse
 import os
 
 import mlflow
+import torch
+import transformers
 from mlflow import MlflowClient
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -35,6 +37,8 @@ def main() -> int:
             name="model",
             task="text-classification",
             registered_model_name=REGISTERED_NAME,
+            # Explicit: MLflow's default list always adds torchvision, which this model doesn't use.
+            pip_requirements=[f"transformers=={transformers.__version__}", f"torch=={torch.__version__}"],
         )
         version = info.registered_model_version
 
