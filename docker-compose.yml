@@ -1,10 +1,25 @@
 services:
-  sentiment-analyzer:
+  api:
     build: .
     env_file: .env
+    environment:
+      MODEL_CACHE_DIR: /models
+    ports:
+      - "8000:8000"
+    volumes:
+      - model-cache:/models
+    restart: unless-stopped
+
+  scheduler:
+    build: .
+    command: ["python", "run_scheduler.py"]
+    env_file: .env
+    environment:
+      MODEL_CACHE_DIR: /models
     volumes:
       - ./config:/app/config
-      - model-cache:/root/.cache/huggingface
+      - ./data:/app/data
+      - model-cache:/models
     restart: unless-stopped
 
 volumes:

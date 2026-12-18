@@ -3,7 +3,8 @@ Email notifier — sends sentiment alerts via SMTP.
 
 Auth model (no plaintext passwords on disk):
   - SMTP username + host go in .env (not sensitive).
-  - SMTP password is stored in the macOS Keychain via the `keyring` library.
+  - SMTP password: SMTP_PASSWORD env var (Kubernetes Secret / CI), or the
+    macOS Keychain via the `keyring` library for local development.
 
 One-time setup:
     python -m src.alerting.email_sender --setup
@@ -21,10 +22,9 @@ from email.mime.multipart import MIMEMultipart
 from typing import Tuple
 
 import certifi
-import keyring
 from jinja2 import Template
 
-from src.config import SMTP_HOST, SMTP_PORT, SMTP_USER, ALERT_EMAIL_TO, KEYRING_SERVICE
+from src import config
 
 logger = logging.getLogger(__name__)
 
@@ -54,23 +54,29 @@ EMAIL_TEMPLATE = Template("""
 """)
 
 
-def get_smtp_credentials() -> Tuple[str, str, str, int]:
-    """Reads SMTP user / host / port from env, password from Keychain."""
-    if not SMTP_USER:
-        raise RuntimeError(
-            "SMTP_USER is not set. Add it to .env (just the username — "
-            "the password lives in macOS Keychain, not on disk)."
-        )
+def _keyring_password(user: str) -> str | None:
+    try:
+        import keyring
+        return keyring.get_password(config.KEYRING_SERVICE, user)
+    except Exception:  # no keyring backend (e.g. Linux container)
+        logger.debug("Keyring unavailable", exc_info=True)
+        return None
 
-    password = keyring.get_password(KEYRING_SERVICE, SMTP_USER)
+
+def get_smtp_credentials() -> Tuple[str, str, str, int]:
+    """SMTP user/host/port from env; password from SMTP_PASSWORD env, else macOS Keychain."""
+    if not config.SMTP_USER:
+        raise RuntimeError("SMTP_USER is not set. Add it to .env.")
+
+    password = config.SMTP_PASSWORD or _keyring_password(config.SMTP_USER)
     if not password:
         raise RuntimeError(
-            f"No SMTP password in Keychain for {SMTP_USER!r}.\n"
-            f"Run once to store it:  python -m src.alerting.email_sender --setup"
+            f"No SMTP password for {config.SMTP_USER!r}. Set SMTP_PASSWORD, or on macOS run once:\n"
+            f"  python -m src.alerting.email_sender --setup"
         )
     password = "".join(password.split())
 
-    return SMTP_USER, password, SMTP_HOST, SMTP_PORT
+    return config.SMTP_USER, password, config.SMTP_HOST, config.SMTP_PORT
 
 
 def send_alert(ticker: str, alert_type: str, articles: list, overall_label: str, overall_score: float):
@@ -80,7 +86,7 @@ def send_alert(ticker: str, alert_type: str, articles: list, overall_label: str,
         logger.warning("Email not configured, skipping alert for %s", ticker)
         return
 
-    recipient = ALERT_EMAIL_TO or user
+    recipient = config.ALERT_EMAIL_TO or user
     color = "#d32f2f" if alert_type == "BEARISH" else "#2e7d32"
 
     html = EMAIL_TEMPLATE.render(
@@ -126,8 +132,9 @@ def _setup_keychain() -> int:
     if not pw:
         print("Aborted: empty password.", file=sys.stderr)
         return 1
-    keyring.set_password(KEYRING_SERVICE, user, pw)
-    print(f"\nStored password in Keychain (service={KEYRING_SERVICE!r}, account={user!r}).")
+    import keyring
+    keyring.set_password(config.KEYRING_SERVICE, user, pw)
+    print(f"\nStored password in Keychain (service={config.KEYRING_SERVICE!r}, account={user!r}).")
     print("Now add these lines to your .env:")
     print(f"    SMTP_USER={user}")
     print(f"    ALERT_EMAIL_TO={user}")
@@ -148,7 +155,7 @@ def _send_test(recipient: str | None) -> int:
         overall_label="positive",
         overall_score=0.95,
     )
-    print(f"Sent to {recipient or ALERT_EMAIL_TO or user}")
+    print(f"Sent to {recipient or config.ALERT_EMAIL_TO or user}")
     return 0
 
 

@@ -4,8 +4,10 @@ from dataclasses import dataclass
 from src.config import load_watchlist
 from src.scrapers import finnhub_scraper, rss_scraper, yfinance_scraper
 from src.scrapers.finnhub_scraper import Article
-from src.sentiment.analyzer import SentimentAnalyzer, SentimentResult
+from src.sentiment.analyzer import SentimentAnalyzer
+from src.sentiment.types import SentimentResult
 from src.alerting.email_sender import send_alert
+from src.alerting.rules import evaluate_alerts
 from src.storage import _get_conn, is_seen, save_article
 
 logging.basicConfig(
@@ -61,10 +63,11 @@ def analyze_ticker(analyzer: SentimentAnalyzer, ticker_config: dict, sentiment_c
         logger.info("No new articles for %s", symbol)
         return
 
+    texts = [f"{a.title}. {a.summary}" if a.summary else a.title for a in articles]
+    results = analyzer.analyze_batch(texts)
+
     analyzed = []
-    for article in articles:
-        text = f"{article.title}. {article.summary}" if article.summary else article.title
-        result = analyzer.analyze(text)
+    for article, result in zip(articles, results):
         analyzed.append(AnalyzedArticle(
             title=article.title,
             summary=article.summary,
@@ -80,31 +83,15 @@ def analyze_ticker(analyzer: SentimentAnalyzer, ticker_config: dict, sentiment_c
             result.label, result.score, result.positive, result.negative, result.neutral,
         )
 
-    neg_count = sum(1 for a in analyzed if a.sentiment.label == "negative")
-    pos_count = sum(1 for a in analyzed if a.sentiment.label == "positive")
-    total = len(analyzed)
-
-    neg_threshold = sentiment_config.get("very_negative_threshold", 0.6)
-    pos_threshold = sentiment_config.get("very_positive_threshold", 0.6)
-    min_articles = sentiment_config.get("min_articles", 2)
-
-    neg_ratio = neg_count / total if total else 0
-    pos_ratio = pos_count / total if total else 0
-
+    counts = {label: sum(1 for a in analyzed if a.sentiment.label == label)
+              for label in ("positive", "negative", "neutral")}
     logger.info(
         "%s: %d new articles — %d positive, %d negative, %d neutral",
-        symbol, total, pos_count, neg_count, total - pos_count - neg_count,
+        symbol, len(analyzed), counts["positive"], counts["negative"], counts["neutral"],
     )
 
-    if neg_ratio >= neg_threshold and neg_count >= min_articles:
-        bearish_articles = [a for a in analyzed if a.sentiment.label == "negative"]
-        bearish_articles.sort(key=lambda a: a.sentiment.negative, reverse=True)
-        send_alert(symbol, "BEARISH", bearish_articles, "negative", neg_ratio)
-
-    if pos_ratio >= pos_threshold and pos_count >= min_articles:
-        bullish_articles = [a for a in analyzed if a.sentiment.label == "positive"]
-        bullish_articles.sort(key=lambda a: a.sentiment.positive, reverse=True)
-        send_alert(symbol, "BULLISH", bullish_articles, "positive", pos_ratio)
+    for alert in evaluate_alerts(analyzed, sentiment_config):
+        send_alert(symbol, alert.alert_type, alert.articles, alert.label, alert.ratio)
 
 
 def run_pipeline():

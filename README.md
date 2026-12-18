@@ -17,7 +17,7 @@ FinBERT Sentiment Analysis (positive / negative / neutral)
 Threshold Check (configurable per-run)
     │
     ▼
-Email Alert (SMTP via Gmail, password in macOS Keychain)
+Email Alert (SMTP via Gmail, password from SMTP_PASSWORD or the macOS Keychain)
 ```
 
 ## Setup
@@ -41,9 +41,9 @@ Edit `.env` and set:
 - `SMTP_USER` — your Gmail address
 - `ALERT_EMAIL_TO` — where alerts go (can be the same as SMTP_USER)
 
-### 3. Store SMTP password in macOS Keychain
+### 3. SMTP password: environment variable or macOS Keychain
 
-The SMTP password is never stored on disk. Run the interactive setup:
+The password is read from the `SMTP_PASSWORD` environment variable first (use this in containers and Kubernetes, e.g. from a Secret). If it is empty, it falls back to the macOS Keychain, so on the Mac it never needs to be on disk. To store it in the Keychain, run the interactive setup:
 
 ```bash
 python -m src.alerting.email_sender --setup
@@ -76,11 +76,23 @@ python run_scheduler.py
 
 Runs the pipeline at the interval configured in `config/watchlist.yaml` (default: every 60 minutes).
 
-### Docker
+## Run the API
 
-```bash
-docker compose up --build
-```
+    uvicorn src.api.app:app --port 8000
+    curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+      -d '{"text":"Company X misses earnings, shares plunge"}'
+
+Endpoints: `/health` (liveness), `/ready` (model loaded), `/predict`, `/predict/batch` (≤64 texts), `/metrics` (Prometheus).
+
+## Tests
+
+    pytest -q            # fast unit tests
+    pytest -q -m model   # real FinBERT smoke test (downloads ~420 MB once)
+
+## Docker
+
+    docker compose up -d --build     # api on :8000 + hourly scheduler
+    scripts/smoke_test.sh
 
 ## Configuration
 

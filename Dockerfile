@@ -1,19 +1,28 @@
-FROM python:3.11-slim
-
-WORKDIR /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
+# ---- build stage: compilers live here only ----
+FROM python:3.11-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc \
     && rm -rf /var/lib/apt/lists/*
-
+RUN python -m venv /venv
+ENV PATH=/venv/bin:$PATH PIP_NO_CACHE_DIR=1
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# The CPU index makes pip pick torch "+cpu" wheels on linux/amd64 (no multi-GB CUDA libs).
+RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
-# Pre-download the FinBERT model at build time
-RUN python -c "from transformers import AutoTokenizer, AutoModelForSequenceClassification; \
-    AutoTokenizer.from_pretrained('ProsusAI/finbert'); \
-    AutoModelForSequenceClassification.from_pretrained('ProsusAI/finbert')"
-
-COPY . .
-
-CMD ["python", "run_scheduler.py"]
+# ---- runtime stage ----
+FROM python:3.11-slim
+ENV PATH=/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MODEL_CACHE_DIR=/models \
+    HF_HOME=/models
+COPY --from=build /venv /venv
+WORKDIR /app
+COPY src ./src
+COPY config ./config
+COPY run_scheduler.py .
+RUN useradd --uid 10001 --no-create-home app \
+    && mkdir -p /app/data /models && chown -R 10001 /app/data /models
+USER 10001
+EXPOSE 8000
+# Default process is the API. The scheduler runs the same image with: python run_scheduler.py
+CMD ["uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
