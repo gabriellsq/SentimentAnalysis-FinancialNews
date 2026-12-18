@@ -8,3 +8,4 @@ data
 tests
 __pycache__
 *.pyc
+.mlflow-download
