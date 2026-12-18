@@ -28,5 +28,12 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 
 KEYRING_SERVICE = "sentiment-trade-smtp"
 
+# A Hugging Face id, a local directory, or an MLflow model URI such as models:/finbert-sentiment@champion
 MODEL_NAME = os.getenv("MODEL_NAME", "ProsusAI/finbert")
 MODEL_CACHE_DIR = os.getenv("MODEL_CACHE_DIR", str(BASE_DIR / "models"))
+
+# Storage: SQLite file locally, Postgres in the cluster.
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'data' / 'articles.db'}")
+
+# When set, the ingest job scores articles through the API instead of loading the model itself.
+SENTIMENT_API_URL = os.getenv("SENTIMENT_API_URL", "")

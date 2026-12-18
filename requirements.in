@@ -16,3 +16,7 @@ certifi>=2024.0.0
 fastapi>=0.110
 uvicorn>=0.29
 prometheus-client>=0.20
+sqlalchemy>=2.1
+psycopg[binary]>=3.2
+# Same version as the MLflow server in the cluster (MLOpsPlatform/platform/mlflow).
+mlflow-skinny==3.18.2

@@ -1,12 +1,8 @@
 import pytest
 
-pytestmark = pytest.mark.model
+from src.sentiment.smoke import HEADLINES
 
-HEADLINES = [
-    ("Company X misses earnings estimates, shares plunge 20%", "negative"),
-    ("Company X beats revenue expectations and raises full-year guidance", "positive"),
-    ("Company X will hold its annual shareholder meeting on Tuesday", "neutral"),
-]
+pytestmark = pytest.mark.model
 
 
 @pytest.fixture(scope="module")

@@ -1,14 +1,13 @@
 import logging
 from dataclasses import dataclass
 
-from src.config import load_watchlist
+from src.config import SENTIMENT_API_URL, load_watchlist
 from src.scrapers import finnhub_scraper, rss_scraper, yfinance_scraper
 from src.scrapers.finnhub_scraper import Article
-from src.sentiment.analyzer import SentimentAnalyzer
 from src.sentiment.types import SentimentResult
 from src.alerting.email_sender import send_alert
 from src.alerting.rules import evaluate_alerts
-from src.storage import _get_conn, is_seen, save_article
+from src.storage import count_articles, get_engine, is_seen, save_article
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,7 +53,16 @@ def collect_news(ticker_config: dict, conn) -> list[Article]:
     return new_articles
 
 
-def analyze_ticker(analyzer: SentimentAnalyzer, ticker_config: dict, sentiment_config: dict, conn):
+def make_analyzer():
+    """In the cluster the ingest job calls the API (SENTIMENT_API_URL); locally it loads the model."""
+    if SENTIMENT_API_URL:
+        from src.sentiment.http_client import HttpAnalyzer
+        return HttpAnalyzer(SENTIMENT_API_URL)
+    from src.sentiment.analyzer import SentimentAnalyzer  # imports torch
+    return SentimentAnalyzer()
+
+
+def analyze_ticker(analyzer, ticker_config: dict, sentiment_config: dict, conn):
     symbol = ticker_config["symbol"]
     logger.info("Processing %s (%s)", symbol, ticker_config["name"])
 
@@ -97,15 +105,14 @@ def analyze_ticker(analyzer: SentimentAnalyzer, ticker_config: dict, sentiment_c
 def run_pipeline():
     config = load_watchlist()
     sentiment_config = config.get("sentiment", {})
-    analyzer = SentimentAnalyzer()
-    conn = _get_conn()
+    analyzer = make_analyzer()
+    engine = get_engine()
 
     all_tickers = config.get("stocks", []) + config.get("etfs", []) + config.get("benchmark", [])
-    for ticker_config in all_tickers:
-        analyze_ticker(analyzer, ticker_config, sentiment_config, conn)
-
-    total = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-    conn.close()
+    with engine.connect() as conn:
+        for ticker_config in all_tickers:
+            analyze_ticker(analyzer, ticker_config, sentiment_config, conn)
+        total = count_articles(conn)
     logger.info("Pipeline complete. %d articles in database.", total)
 
 

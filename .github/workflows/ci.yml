@@ -16,6 +16,18 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -75,3 +87,23 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:main
           cache-from: type=gha
+
+  # GitOps: point the cluster at the image this commit just pushed. Argo CD rolls it out.
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: platform-repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/MLOpsPlatform
+          token: ${{ secrets.PLATFORM_REPO_TOKEN }}
+      - name: Bump the sentiment image tag
+        run: |
+          yq -i '.image.tag = strenv(GITHUB_SHA)' models/sentiment/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy(sentiment): ${GITHUB_SHA::7}" || { echo "already at this tag"; exit 0; }
+          git pull --rebase
+          git push
