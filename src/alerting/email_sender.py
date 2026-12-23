@@ -79,16 +79,35 @@ def get_smtp_credentials() -> Tuple[str, str, str, int]:
     return config.SMTP_USER, password, config.SMTP_HOST, config.SMTP_PORT
 
 
-def send_alert(ticker: str, alert_type: str, articles: list, overall_label: str, overall_score: float):
+def send_email(subject: str, html: str) -> bool:
+    """Send one HTML email to ALERT_EMAIL_TO (or the SMTP user). Returns False if not configured or failed."""
     try:
         user, password, host, port = get_smtp_credentials()
     except RuntimeError:
-        logger.warning("Email not configured, skipping alert for %s", ticker)
-        return
+        logger.warning("Email not configured, skipping: %s", subject)
+        return False
 
-    recipient = config.ALERT_EMAIL_TO or user
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = user
+    msg["To"] = config.ALERT_EMAIL_TO or user
+    msg.attach(MIMEText(html, "html"))
+
+    context = ssl.create_default_context(cafile=certifi.where())
+    try:
+        with smtplib.SMTP(host, port, timeout=30) as server:
+            server.starttls(context=context)
+            server.login(user, password)
+            server.send_message(msg)
+        logger.info("Email sent: %s", subject)
+        return True
+    except Exception:
+        logger.exception("Failed to send email: %s", subject)
+        return False
+
+
+def send_alert(ticker: str, alert_type: str, articles: list, overall_label: str, overall_score: float):
     color = "#d32f2f" if alert_type == "BEARISH" else "#2e7d32"
-
     html = EMAIL_TEMPLATE.render(
         ticker=ticker,
         alert_type=alert_type,
@@ -99,22 +118,7 @@ def send_alert(ticker: str, alert_type: str, articles: list, overall_label: str,
         timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         articles=articles,
     )
-
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"[{alert_type}] {ticker} - Sentiment Alert"
-    msg["From"] = user
-    msg["To"] = recipient
-    msg.attach(MIMEText(html, "html"))
-
-    context = ssl.create_default_context(cafile=certifi.where())
-    try:
-        with smtplib.SMTP(host, port, timeout=30) as server:
-            server.starttls(context=context)
-            server.login(user, password)
-            server.send_message(msg)
-        logger.info("Alert email sent for %s (%s)", ticker, alert_type)
-    except Exception:
-        logger.exception("Failed to send email for %s", ticker)
+    send_email(f"[{alert_type}] {ticker} - Sentiment Alert", html)
 
 
 # --- CLI helpers ------------------------------------------------------------

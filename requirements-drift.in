@@ -1,0 +1,12 @@
+# Nightly drift job image (Dockerfile target "drift"): no torch, so a separate lock.
+# Evidently 0.7 still needs pandas < 3, while the API image is on pandas 3. Regenerate:
+#   pip-compile --strip-extras requirements-drift.in -o requirements-drift.txt
+evidently==0.7.23
+pandas<3
+sqlalchemy>=2.1
+psycopg[binary]>=3.2
+mlflow-skinny==3.18.2
+python-dotenv>=1.0.0
+pyyaml>=6.0
+jinja2>=3.1.0
+certifi>=2024.0.0
