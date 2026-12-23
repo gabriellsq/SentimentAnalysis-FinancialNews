@@ -1,0 +1,16 @@
+# Promotion gate for finbert-sentiment (scripts/promote.py). Scores are macro-F1.
+# A challenger becomes champion only if it passes every check below plus the smoke headlines.
+model: finbert-sentiment
+
+# The challenger must be at least as good as the champion here (min_delta 0 = "not worse").
+# Neither FinBERT v1 nor scripts/train_finbert.py ever trains on this split.
+primary:
+  dataset: twitter_valid
+  min_delta: 0.0
+
+# Guards catch a model that gained on the primary set by forgetting something else.
+# FinBERT v1 was fine-tuned on Financial PhraseBank, so its score there is inflated:
+# good for "did we forget news-style sentences?", never for "which model is better?".
+guards:
+  - dataset: phrasebank_allagree
+    max_drop: 0.05
