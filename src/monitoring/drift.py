@@ -39,7 +39,7 @@ drift_reports = Table(
     Column("drifted_columns", Integer),
     Column("share_drifted", Float),
     Column("dataset_drift", Boolean),
-    Column("details", Text),          # JSON: {column: {"p_value": .., "drifted": ..}}
+    Column("details", Text),          # JSON: {column: {"method": .., "value": .., "threshold": .., "drifted": ..}}
 )
 
 
@@ -59,7 +59,11 @@ def load_windows(conn, now: datetime) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def compute_drift(reference: pd.DataFrame, current: pd.DataFrame):
-    """Return (summary dict, Evidently snapshot). K-S for numeric columns, chi-square for categorical."""
+    """Return (summary dict, Evidently snapshot).
+
+    Evidently picks the method by size: up to 1000 reference rows, p-values (K-S, chi-square; LOW = drift);
+    above that, distances (normed Wasserstein, Jensen-Shannon; HIGH = drift).
+    """
     definition = DataDefinition(numerical_columns=NUMERICAL, categorical_columns=CATEGORICAL)
     snapshot = Report([DataDriftPreset()]).run(
         Dataset.from_pandas(current, data_definition=definition),
@@ -70,8 +74,10 @@ def compute_drift(reference: pd.DataFrame, current: pd.DataFrame):
         name = metric["metric_name"]
         if name.startswith("ValueDrift("):
             params = dict(p.split("=", 1) for p in name[len("ValueDrift("):-1].split(","))
-            p_value = float(metric["value"])
-            details[params["column"]] = {"p_value": p_value, "drifted": p_value < float(params["threshold"])}
+            value, threshold = float(metric["value"]), float(params["threshold"])
+            is_drifted = value < threshold if "p_value" in params["method"] else value >= threshold
+            details[params["column"]] = {"method": params["method"], "value": value,
+                                         "threshold": threshold, "drifted": is_drifted}
     drifted = sum(d["drifted"] for d in details.values())
     share = drifted / len(details) if details else 0.0
     summary = {
@@ -94,7 +100,7 @@ def log_to_mlflow(summary: dict, snapshot, now: datetime) -> None:
             "drifted_columns": summary["drifted_columns"],
             "current_rows": summary["current_rows"],
             "reference_rows": summary["reference_rows"],
-            **{f"p_value_{col}": d["p_value"] for col, d in summary["details"].items()},
+            **{f"drift_{col}": d["value"] for col, d in summary["details"].items()},
         })
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "drift_report.html")
@@ -104,12 +110,12 @@ def log_to_mlflow(summary: dict, snapshot, now: datetime) -> None:
 
 def _email(summary: dict, now: datetime) -> None:
     rows = "".join(
-        f"<tr><td>{col}</td><td>{d['p_value']:.4g}</td><td>{'DRIFT' if d['drifted'] else 'ok'}</td></tr>"
+        f"<tr><td>{col}</td><td>{d['method']}</td><td>{d['value']:.4g}</td><td>{d['threshold']:g}</td><td>{'DRIFT' if d['drifted'] else 'ok'}</td></tr>"
         for col, d in summary["details"].items())
     html = (f"<h2>Data drift detected ({now:%Y-%m-%d})</h2>"
             f"<p>{summary['drifted_columns']} of {len(summary['details'])} columns drifted "
             f"(last 24 h: {summary['current_rows']} articles vs {summary['reference_rows']} in the 7 days before).</p>"
-            f"<table border=1 cellpadding=4><tr><th>column</th><th>p-value</th><th></th></tr>{rows}</table>"
+            f"<table border=1 cellpadding=4><tr><th>column</th><th>method</th><th>value</th><th>threshold</th><th></th></tr>{rows}</table>"
             f"<p>Full report: MLflow experiment <b>{EXPERIMENT}</b>.</p>")
     send_email(f"[DRIFT] sentiment data drift {now:%Y-%m-%d}", html)
 

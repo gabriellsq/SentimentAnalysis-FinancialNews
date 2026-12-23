@@ -56,6 +56,21 @@ def test_stable_data_is_not_drift(engine, emails):
     assert emails == []
 
 
+def test_stable_data_is_not_drift_with_a_large_reference(engine, emails):
+    """Evidently switches from p-values to distances above 1000 reference rows (the usual size in the cluster)."""
+    _load(engine, _rows(3900, NOW - timedelta(days=8), 7, 0.2, 0.5, 10),
+          _rows(800, NOW - timedelta(days=1), 1, 0.2, 0.5, 10))
+    assert drift.run(NOW, engine)["dataset_drift"] is False
+    assert emails == []
+
+
+def test_shifted_data_is_drift_with_a_large_reference(engine, emails):
+    _load(engine, _rows(3900, NOW - timedelta(days=8), 7, 0.1, 0.5, 10),
+          _rows(800, NOW - timedelta(days=1), 1, 0.6, 0.9, 40))
+    assert drift.run(NOW, engine)["dataset_drift"] is True
+    assert emails
+
+
 def test_shifted_data_is_drift_and_recorded(engine, emails):
     _load(engine, _rows(700, NOW - timedelta(days=8), 7, 0.1, 0.5, 10),
           _rows(120, NOW - timedelta(days=1), 1, 0.6, 0.9, 40))
