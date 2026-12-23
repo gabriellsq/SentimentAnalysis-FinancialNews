@@ -94,6 +94,22 @@ Endpoints: `/health` (liveness), `/ready` (model loaded), `/predict`, `/predict/
     docker compose up -d --build     # api on :8000 + hourly scheduler
     scripts/smoke_test.sh
 
+## Training and promotion
+
+`@champion` is the version the API serves. It moves only through `scripts/promote.py`, which compares `@challenger` with it on labeled data (rules: `config/eval_gate.yaml`). MLflow must be reachable:
+
+    kubectl -n platform port-forward svc/mlflow 5000:5000     # second terminal
+    export MLFLOW_TRACKING_URI=http://localhost:5000 PYTHONPATH=.
+
+    python scripts/train_finbert.py                  # fine-tune the champion, register as @challenger
+    python scripts/promote.py --dry-run              # compare only
+    python scripts/promote.py --rollout              # promote if it passes, restart the API
+    python scripts/promote.py --rollback --rollout   # back to the previous champion
+
+Every comparison is logged in the MLflow experiment `finbert-eval-gate`.
+
+Data (downloaded, not in this repo): [Twitter Financial News Sentiment](https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment) (MIT) and [Financial PhraseBank](https://huggingface.co/datasets/takala/financial_phrasebank) (CC BY-NC-SA 3.0, non-commercial; evaluation only).
+
 ## Configuration
 
 Edit `config/watchlist.yaml` to customize:
