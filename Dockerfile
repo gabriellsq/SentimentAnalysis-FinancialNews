@@ -8,6 +8,18 @@ COPY requirements.txt .
 # The CPU index makes pip pick torch "+cpu" wheels on linux/amd64 (no multi-GB CUDA libs).
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
+# ---- drift job image: Evidently + Postgres client, no torch (build with --target drift) ----
+FROM python:3.11-slim AS drift
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+COPY requirements-drift.txt .
+RUN pip install -r requirements-drift.txt
+WORKDIR /app
+COPY src ./src
+COPY config ./config
+RUN useradd --uid 10001 --no-create-home app
+USER 10001
+CMD ["python", "-m", "src.monitoring.drift"]
+
 # ---- runtime stage ----
 FROM python:3.11-slim
 ENV PATH=/venv/bin:$PATH \
