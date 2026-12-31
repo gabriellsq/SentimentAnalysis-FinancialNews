@@ -11,6 +11,7 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/sentiment-api
+  GPU_IMAGE: ghcr.io/${{ github.repository_owner }}/sentiment-api-gpu
   DRIFT_IMAGE: ghcr.io/${{ github.repository_owner }}/sentiment-drift
   PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
 
@@ -130,9 +131,40 @@ jobs:
             ${{ env.IMAGE }}:main
           cache-from: type=gha
 
+  # Same code and Dockerfile with the CUDA build of torch, for the NVIDIA GPU on the OptiPlex (amd64 only).
+  # GitHub's runners have no GPU, so the test here runs on the CPU: it proves the image starts and answers.
+  # Plain `docker build` keeps one copy of this multi-GB image on the runner's small disk.
+  gpu-image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc && df -h /
+      - name: Build
+        run: docker build --build-arg TORCH=cuda -t "$GPU_IMAGE:$GITHUB_SHA" -t "$GPU_IMAGE:main" .
+      - name: Image size
+        run: docker image ls "$GPU_IMAGE:main" --format '{{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The image has the CUDA build of torch
+        run: docker run --rm "$GPU_IMAGE:main" python -c "import torch; print(torch.__version__, torch.version.cuda); assert torch.version.cuda"
+      - name: API contract test against the container (on the CPU)
+        run: |
+          docker run -d --name api -p 8000:8000 "$GPU_IMAGE:main"
+          scripts/smoke_test.sh http://localhost:8000 || (docker logs api; exit 1)
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$GPU_IMAGE"
+
   # GitOps: point the cluster at the image this commit just pushed. Argo CD rolls it out.
   deploy:
-    needs: [image, drift-image]
+    needs: [image, gpu-image, drift-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: platform-repo

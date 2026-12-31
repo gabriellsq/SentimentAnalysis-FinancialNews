@@ -94,6 +94,8 @@ Endpoints: `/health` (liveness), `/ready` (model loaded), `/predict`, `/predict/
     docker compose up -d --build     # api on :8000 + hourly scheduler
     scripts/smoke_test.sh
 
+CI publishes two images of the API from the same `Dockerfile`: `sentiment-api` (CPU, amd64 + arm64) and `sentiment-api-gpu` (built with `--build-arg TORCH=cuda`, amd64 only). The setting `DEVICE` chooses where the model runs: `auto` (default: the NVIDIA GPU if there is one, else the CPU), `cpu` or `cuda`. `/ready` shows the device in use.
+
 ## Training and promotion
 
 `@champion` is the version the API serves. It moves only through `scripts/promote.py`, which compares `@challenger` with it on labeled data (rules: `config/eval_gate.yaml`). MLflow must be reachable:

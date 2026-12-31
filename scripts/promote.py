@@ -25,8 +25,7 @@ from src.sentiment.analyzer import SentimentAnalyzer
 
 EXPERIMENT = "finbert-eval-gate"
 NAMESPACE = DEPLOYMENT = "sentiment"
-# macOS Python can't resolve *.localhost, so call the ingress by IP and name the host in a header.
-READY_URL, READY_HOST = "http://127.0.0.1:8080/ready", "sentiment.localhost"
+READY_URL = "http://sentiment.homelab.home.arpa/ready"
 
 
 def score_version(role: str, version: str, datasets: list) -> tuple[Check, dict[str, list[str]], dict[str, float]]:
@@ -90,7 +89,7 @@ def roll_out(version: str) -> bool:
     expected = f"models:/{REGISTERED_NAME}/{version}"
     for _ in range(15):
         try:
-            source = requests.get(READY_URL, headers={"Host": READY_HOST}, timeout=5).json().get("model_source")
+            source = requests.get(READY_URL, timeout=5).json().get("model_source")
         except (requests.RequestException, ValueError):
             source = None
         if source == expected:
