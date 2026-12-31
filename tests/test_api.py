@@ -7,6 +7,7 @@ from src.sentiment.types import probs_to_result
 
 class FakeAnalyzer:
     model_source = "fake-finbert"
+    device = "cpu"
 
     def analyze(self, text):
         return self.analyze_batch([text])[0]
@@ -26,7 +27,7 @@ def test_health(client):
 
 
 def test_ready_reports_model(client):
-    assert client.get("/ready").json() == {"status": "ready", "model_source": "fake-finbert"}
+    assert client.get("/ready").json() == {"status": "ready", "model_source": "fake-finbert", "device": "cpu"}
 
 
 def test_predict(client):
@@ -52,7 +53,7 @@ def test_metrics_count_predictions(client):
     client.post("/predict", json={"text": "Shares plunge"})
     text = client.get("/metrics").text
     assert 'sentiment_predictions_total{label="negative"} 1.0' in text
-    assert 'sentiment_model_info{model_source="fake-finbert"} 1.0' in text
+    assert 'sentiment_model_info{device="cpu",model_source="fake-finbert"} 1.0' in text
     assert "sentiment_request_seconds_bucket" in text
 
 

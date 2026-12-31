@@ -30,6 +30,9 @@ KEYRING_SERVICE = "sentiment-trade-smtp"
 
 # A Hugging Face id, a local directory, or an MLflow model URI such as models:/finbert-sentiment@champion
 MODEL_NAME = os.getenv("MODEL_NAME", "ProsusAI/finbert")
+# Where the model runs: "auto" (the NVIDIA GPU if there is one, else the CPU), "cpu" or "cuda".
+# "cuda" makes a missing GPU an error at startup instead of a quiet, slow fallback.
+DEVICE = os.getenv("DEVICE", "auto")
 MODEL_CACHE_DIR = os.getenv("MODEL_CACHE_DIR", str(BASE_DIR / "models"))
 
 # Storage: SQLite file locally, Postgres in the cluster.

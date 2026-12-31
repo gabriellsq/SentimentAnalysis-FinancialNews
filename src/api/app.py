@@ -43,14 +43,15 @@ def create_app(analyzer_factory: Callable[[], object] = _default_analyzer_factor
     registry = CollectorRegistry()
     latency = Histogram("sentiment_request_seconds", "Inference latency", ["endpoint"], registry=registry)
     predictions = Counter("sentiment_predictions_total", "Predictions by label", ["label"], registry=registry)
-    model_info = Gauge("sentiment_model_info", "Loaded model", ["model_source"], registry=registry)
+    model_info = Gauge("sentiment_model_info", "Loaded model", ["model_source", "device"], registry=registry)
     state: dict = {}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         analyzer = analyzer_factory()
         state["analyzer"] = analyzer
-        model_info.labels(model_source=getattr(analyzer, "model_source", "unknown")).set(1)
+        model_info.labels(model_source=getattr(analyzer, "model_source", "unknown"),
+                          device=getattr(analyzer, "device", "unknown")).set(1)
         yield
         state.clear()
 
@@ -75,7 +76,8 @@ def create_app(analyzer_factory: Callable[[], object] = _default_analyzer_factor
     @app.get("/ready")
     def ready():
         analyzer = _analyzer()
-        return {"status": "ready", "model_source": getattr(analyzer, "model_source", "unknown")}
+        return {"status": "ready", "model_source": getattr(analyzer, "model_source", "unknown"),
+                "device": getattr(analyzer, "device", "unknown")}
 
     @app.post("/predict", response_model=Prediction)
     def predict(req: PredictRequest):
